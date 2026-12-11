@@ -86,8 +86,7 @@ describe("asKnownProp", () => {
     })
 
     it("appends % suffix to number values in percentage properties", () => {
-        expect(asKnownProp(0.5, "opacity")).toEqual("50%")
-        expect(asKnownProp(1, "fillOpacity")).toEqual("100%")
+        expect(asKnownProp(1, "fontWidth")).toEqual("100%")
     })
 
     it("appends deg suffix to number values in angle properties", () => {
@@ -97,7 +96,7 @@ describe("asKnownProp", () => {
 
     it("returns '0' without any unit suffix for zero values except for percentages", () => {
         expect(asKnownProp(0, "width")).toEqual("0")
-        expect(asKnownProp(0, "opacity")).toEqual("0%")
+        expect(asKnownProp(0, "fontWidth")).toEqual("0%")
         expect(asKnownProp(0, "animationDuration")).toEqual("0")
         expect(asKnownProp(0, "rotate")).toEqual("0")
         expect(asKnownProp(0, "zIndex")).toEqual("0")
