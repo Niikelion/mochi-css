@@ -74,12 +74,12 @@ describe("KeyframesObject", () => {
         expect(obj.asCssString()).toEqual(dedent`
             @keyframes ${obj.name} {
                 from {
-                    opacity: 0%;
+                    opacity: 0;
                     transform: scale(0.5);
                 }
 
                 to {
-                    opacity: 100%;
+                    opacity: 1;
                     transform: scale(1);
                 }
             }

@@ -2,7 +2,8 @@ import { writeFile } from "fs/promises"
 import { join } from "path"
 import dedent from "dedent"
 import { definePackageConfig } from "@gamedev-sensei/tsdown-config"
-import { definitionSyntax } from "css-tree"
+import { definitionSyntax, type DSNode } from "css-tree"
+import css from "@webref/css"
 
 // Minimal types for @webref/css (untyped package)
 interface CssFeature {
@@ -13,7 +14,7 @@ interface CssData {
     properties: CssFeature[]
     types: CssFeature[]
 }
-import css from "@webref/css"
+
 const listAll: () => Promise<CssData> = css.listAll
 
 const numericTypeUnits = {
@@ -27,18 +28,47 @@ const numericTypeUnits = {
     flex: "fr",
 } as const
 
-function extractRefs(syntax: string) {
+function extractSingleRefs(syntax: string) {
     const types: string[] = []
     const properties: string[] = []
     try {
-        definitionSyntax.walk(definitionSyntax.parse(syntax), (node) => {
-            if (node.type === "Type") types.push(node.name)
-            else if (node.type === "Property") properties.push(node.name)
-        })
+        const parsed = definitionSyntax.parse(syntax)
+
+        if (syntax === "[ auto | <time [0s,∞]> ]#") console.dir(parsed)
+        const refs: DSNode[] = []
+        extractDirectRefs(parsed, refs)
+        for (const ref of refs) {
+            if (ref.type === "Type") types.push(ref.name)
+            else if (ref.type === "Property") properties.push(ref.name)
+        }
     } catch {
         /* invalid syntax */
     }
+
     return { types, properties }
+
+    function extractDirectRefs(node: DSNode, nodes: DSNode[]) {
+        switch (node.type) {
+            // take leaf Type and Property nodes
+            case "Type":
+            case "Property": {
+                nodes.push(node)
+                break
+            }
+            case "Group": {
+                // only | and || groups allow passing just of the terms as value
+                if (node.combinator === "&&") break
+                for (const subNode of node.terms) extractDirectRefs(subNode, nodes)
+                break
+            }
+            case "Multiplier": {
+                // multiplier must allow single term to be passed
+                if (node.min > 1) break
+                extractDirectRefs(node.term, nodes)
+                break
+            }
+        }
+    }
 }
 
 function findDefaultUnit(
@@ -48,10 +78,15 @@ function findDefaultUnit(
     visited = new Set<string>(),
 ): string | undefined {
     if (!syntax) return undefined
-    const { types, properties } = extractRefs(syntax)
+    const { types, properties } = extractSingleRefs(syntax)
 
+    // refuse default unit, if property supports unit-less number value
+    if (types.includes("number")) return undefined
+
+    // return first property type we have unit mapping for
     for (const t of types) if (t in numericTypeUnits) return numericTypeUnits[t as keyof typeof numericTypeUnits]
 
+    // get units from properties?
     for (const p of properties) {
         if (visited.has(`p:${p}`)) continue
         visited.add(`p:${p}`)
@@ -60,6 +95,7 @@ function findDefaultUnit(
         if (unit) return unit
     }
 
+    // get units from referenced definitions
     for (const t of types) {
         if (visited.has(`t:${t}`)) continue
         visited.add(`t:${t}`)
