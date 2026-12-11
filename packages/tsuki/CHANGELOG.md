@@ -1,5 +1,11 @@
 # @mochi-css/tsuki
 
+## 7.2.15
+
+### Patch Changes
+
+- 5d56d84: Fixed properties that accept unitless numeric values appending units regardless
+
 ## 7.2.14
 
 ### Patch Changes

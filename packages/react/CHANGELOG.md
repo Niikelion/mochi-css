@@ -1,5 +1,12 @@
 # @mochi-css/react
 
+## 4.0.16
+
+### Patch Changes
+
+- Updated dependencies [5d56d84]
+    - @mochi-css/vanilla@12.1.0
+
 ## 4.0.15
 
 ### Patch Changes

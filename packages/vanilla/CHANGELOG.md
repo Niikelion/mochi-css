@@ -1,5 +1,11 @@
 # @mochi-css/vanilla
 
+## 12.1.0
+
+### Minor Changes
+
+- 5d56d84: Fixed properties that accept unitless numeric values appending units regardless
+
 ## 12.0.0
 
 ### Patch Changes

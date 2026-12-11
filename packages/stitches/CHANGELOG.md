@@ -1,5 +1,12 @@
 # @mochi-css/stitches
 
+## 7.0.1
+
+### Patch Changes
+
+- Updated dependencies [5d56d84]
+  - @mochi-css/vanilla@12.1.0
+
 ## 7.0.0
 
 ### Patch Changes

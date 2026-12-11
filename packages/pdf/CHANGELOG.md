@@ -1,5 +1,13 @@
 # @mochi-css/pdf
 
+## 0.1.8
+
+### Patch Changes
+
+- Updated dependencies [5d56d84]
+    - @mochi-css/vanilla@12.1.0
+    - @mochi-css/vanilla-react@7.1.5
+
 ## 0.1.7
 
 ### Patch Changes
