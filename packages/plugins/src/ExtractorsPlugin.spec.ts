@@ -555,6 +555,66 @@ describe("Builder", () => {
             expect(getCss(chunks, "single.ts")).toContain("color: red")
         })
 
+        it("sets up derived extractors before a referenced style is evaluated", async () => {
+            // `Icon` is a used binding (its result is a selector key in `Btn`), so it is emitted
+            // in-place. The derived `styled` must already be assigned when that line runs.
+            const receivedKeys: string[] = []
+            const diagnostics: string[] = []
+            class SelectorGenerator extends StyleGenerator {
+                override mockFunction(...args: unknown[]): unknown {
+                    const color = (args[0] as { color?: string } | undefined)?.color ?? "none"
+                    return { toString: () => `.${color}` }
+                }
+                collectArgs(_source: string, args: unknown[]): void {
+                    receivedKeys.push(...Object.keys(args[0] as Record<string, unknown>))
+                }
+                override async generateStyles() {
+                    return {}
+                }
+            }
+            const styledExtractor: StyleExtractor = {
+                importPath: "@mock/lib",
+                symbolName: "styled",
+                extractStaticArgs: (call) => call.arguments.slice(1).map((a) => a.expression),
+                startGeneration: () => new SelectorGenerator(),
+            }
+            const parent: StyleExtractor = {
+                importPath: "@mock/lib",
+                symbolName: "createMock",
+                derivedExtractors: new Map([["styled", styledExtractor]]),
+                extractStaticArgs: (call) => call.arguments.map((a) => a.expression),
+                startGeneration(): StyleGenerator {
+                    const styled = styledExtractor.startGeneration()
+                    return new MockGenerator(
+                        () => ({ styled }),
+                        () => {
+                            /* empty */
+                        },
+                        async () => ({}),
+                    )
+                },
+            }
+
+            // noinspection TypeScriptCheckImport
+            const module = await parseSource(
+                /* language=typescript */ dedent`
+                import { createMock } from "@mock/lib"
+                const theme = { accent: "red" }
+                export const { styled } = createMock({ theme })
+                const Icon = styled("span", { color: theme.accent })
+                export const Btn = styled("button", { [\`&:hover \${Icon}\`]: { color: "blue" } })
+            `,
+                "target.ts",
+            )
+
+            await runPlugin([parent], [module], {
+                onDiagnostic: (d) => diagnostics.push(d.message),
+            })
+
+            expect(diagnostics).toEqual([])
+            expect(receivedKeys).toContain("&:hover .red")
+        })
+
         it("cross-file derived extractor propagation", async () => {
             const configPath = path.resolve("config.ts")
             const buttonPath = path.resolve("button.ts")

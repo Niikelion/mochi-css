@@ -335,12 +335,15 @@ function substituteInVarDecl(
     return { ...decl, declarations: newDeclarators }
 }
 
+/** Statements that set up one parent extractor's derived bindings, anchored at the parent call's source position. */
+type DerivedStatementGroup = { position: number; statements: SWC.ModuleItem[] }
+
 function generateDerivedStatements(
     filePath: string,
     info: FileInfo,
     derivedLookup: Map<StyleExtractor, DerivedExtractorBinding>,
     parentCallModuleItems: Set<SWC.ModuleItem>,
-): SWC.ModuleItem[] {
+): DerivedStatementGroup[] {
     // Group local derived bindings by parent call
     const parentCallGroups = new Map<SWC.CallExpression, DerivedExtractorBinding[]>()
     for (const binding of info.derivedExtractorBindings.values()) {
@@ -355,12 +358,14 @@ function generateDerivedStatements(
         else parentCallGroups.set(binding.parentCallExpression, [binding])
     }
 
-    const statements: SWC.ModuleItem[] = []
+    const groups: DerivedStatementGroup[] = []
     let derivedCounter = 0
 
     for (const [callExpr, bindings] of parentCallGroups) {
         const parentExtractor = bindings[0]?.parentExtractor
         if (!parentExtractor) continue
+        const statements: SWC.ModuleItem[] = []
+        groups.push({ position: callExpr.span.start, statements })
         const extractorId = getExtractorId(parentExtractor)
         const parentArgs = parentExtractor.extractStaticArgs(callExpr)
         const varName = `__mochi_derived_${derivedCounter++}`
@@ -426,7 +431,7 @@ function generateDerivedStatements(
         }
     }
 
-    return statements
+    return groups
 }
 
 /**
@@ -483,9 +488,10 @@ export function extractRelevantSymbols(
 
             // Generate derived statements and collect module items to exclude
             const parentCallModuleItems = new Set<SWC.ModuleItem>()
-            const derivedStatements = hasDerived
+            const derivedGroups = hasDerived
                 ? generateDerivedStatements(filePath, info, derivedLookup, parentCallModuleItems)
                 : []
+            derivedGroups.sort((a, b) => a.position - b.position)
 
             // Build the module body from used bindings, sorted by original source position
             const moduleBody: SWC.ModuleItem[] = []
@@ -505,11 +511,23 @@ export function extractRelevantSymbols(
             // Track which extracted call nodes have been handled via in-place substitution
             const handledCalls = new Set<SWC.CallExpression>()
 
+            // Derived extractors (e.g. `const { styled } = createStitches()`) are set up where the
+            // parent call appeared, so used bindings that call them (a component referenced in
+            // another style's selector) run after setup, and the parent args can still use earlier bindings.
+            let nextDerivedGroup = 0
             for (const item of usedItems) {
+                while (nextDerivedGroup < derivedGroups.length) {
+                    const group = derivedGroups[nextDerivedGroup]
+                    if (!group || group.position > item.span.start) break
+                    moduleBody.push(...group.statements)
+                    nextDerivedGroup++
+                }
                 const minimalItem = generateMinimalModuleItem(item, info.usedBindings)
                 if (!minimalItem) continue
                 moduleBody.push(substituteExtractedCalls(minimalItem, replacementMap, handledCalls))
             }
+            const derivedStatements = derivedGroups.slice(nextDerivedGroup).flatMap((g) => g.statements)
+            const hasDerivedStatements = derivedGroups.some((g) => g.statements.length > 0)
 
             const extraStatements: SWC.ExpressionStatement[] = extra.map((expression) => ({
                 type: "ExpressionStatement",
@@ -518,7 +536,7 @@ export function extractRelevantSymbols(
             }))
 
             const hasExpressions = styles.size > 0 || info.extractedExpressions.size > 0 || extra.length > 0
-            if (!hasExpressions && derivedStatements.length === 0) {
+            if (!hasExpressions && !hasDerivedStatements) {
                 if (moduleBody.length === 0) return [filePath, null]
 
                 return [filePath, printExtracted(filePath, wrapModuleItemsForResilience(filePath, moduleBody))]
