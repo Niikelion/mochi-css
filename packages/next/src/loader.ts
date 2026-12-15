@@ -67,7 +67,7 @@ function injectImports(
     }
 
     if (prepend.length === 0 && append.length === 0) return { code: source, prependedLines: 0, prependedAtLine: 0 }
-    const inserted = insertAfterDirectives(source, prepend)
+    const inserted = insertAfterDirectives(source, prepend, ctx.resourcePath)
     return {
         code: [inserted.code, ...append].join("\n"),
         prependedLines: inserted.insertedLines,

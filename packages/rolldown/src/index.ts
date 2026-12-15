@@ -248,7 +248,7 @@ export function mochiCss(opts?: MochiRolldownOptions): Plugin {
 
             return {
                 code: [
-                    insertAfterDirectives(transformed, prepend).code,
+                    insertAfterDirectives(transformed, prepend, filePath).code,
                     ...append,
                 ].join("\n"),
             };

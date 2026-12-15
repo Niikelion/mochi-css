@@ -296,7 +296,7 @@ export function mochiCss(opts?: MochiViteOptions): Plugin {
 
             // Prepended imports push the source below the directives down; re-align the map.
             // Appended ones come after the last mapped line and don't move anything.
-            const inserted = insertAfterDirectives(transformed, prepend)
+            const inserted = insertAfterDirectives(transformed, prepend, id)
             const map = sourcemod_map
                 ? offsetSourcemapLines(sourcemod_map, inserted.insertedLines, inserted.insertedAtLine)
                 : undefined
