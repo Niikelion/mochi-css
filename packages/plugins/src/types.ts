@@ -131,6 +131,8 @@ export interface FileInfo {
     references: Set<SWC.Identifier>
     moduleBindings: RefMap<BindingInfo>
     localImports: RefMap<LocalImport>
+    /** `import * as ns` bindings that resolve to a local file → that file's absolute path. */
+    namespaceImports: RefMap<string>
     usedBindings: Set<BindingInfo>
     exports: Map<string, Ref>
     derivedExtractorBindings: RefMap<DerivedExtractorBinding>
