@@ -1,5 +1,12 @@
 # @mochi-css/storybook
 
+## 0.3.3
+
+### Patch Changes
+
+- Updated dependencies [430746a]
+  - @mochi-css/vite@6.1.6
+
 ## 0.3.2
 
 ### Patch Changes

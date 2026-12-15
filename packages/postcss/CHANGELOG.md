@@ -1,5 +1,13 @@
 # @mochi-css/postcss
 
+## 6.0.7
+
+### Patch Changes
+
+- Updated dependencies [430746a]
+  - @mochi-css/builder@8.2.0
+  - @mochi-css/config@8.1.1
+
 ## 6.0.6
 
 ### Patch Changes

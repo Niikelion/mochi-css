@@ -1,5 +1,12 @@
 # @mochi-css/html-assets
 
+## 0.0.9
+
+### Patch Changes
+
+- @mochi-css/vanilla@13.0.0
+- @mochi-css/vanilla-react@7.1.6
+
 ## 0.0.8
 
 ### Patch Changes

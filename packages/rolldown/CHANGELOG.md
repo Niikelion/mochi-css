@@ -1,5 +1,17 @@
 # @mochi-css/rolldown
 
+## 0.2.4
+
+### Patch Changes
+
+- 430746a: Injected imports are now inserted after file directives (`"use client"`, `"use server"`, ...) instead of before them
+
+  The Vite plugin now runs CSS rebuilds one at a time, so a slow rebuild of an older save can no longer overwrite the CSS of a newer one during HMR
+
+- Updated dependencies [430746a]
+  - @mochi-css/builder@8.2.0
+  - @mochi-css/config@8.1.1
+
 ## 0.2.3
 
 ### Patch Changes

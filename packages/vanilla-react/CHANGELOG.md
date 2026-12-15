@@ -1,5 +1,14 @@
 # @mochi-css/react
 
+## 7.1.6
+
+### Patch Changes
+
+- Updated dependencies [430746a]
+    - @mochi-css/plugins@7.3.1
+    - @mochi-css/config@8.1.1
+    - @mochi-css/vanilla@13.0.0
+
 ## 7.1.5
 
 ### Patch Changes

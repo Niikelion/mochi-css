@@ -1,5 +1,15 @@
 # @mochi-css/stitches
 
+## 8.0.0
+
+### Patch Changes
+
+- Updated dependencies [430746a]
+  - @mochi-css/builder@8.2.0
+  - @mochi-css/plugins@7.3.1
+  - @mochi-css/config@8.1.1
+  - @mochi-css/vanilla@13.0.0
+
 ## 7.0.1
 
 ### Patch Changes
