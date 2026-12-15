@@ -150,9 +150,8 @@ function assembleFileInfo(
     exportsOut: ExportsStageOut,
     crossFileMap: CrossFileResult,
 ): FileInfo {
-    const { moduleBindings, localImports, references, exports, exportedDerivedExtractors } = bindingOut.fileBindings
-        .for(filePath)
-        .get()
+    const { moduleBindings, localImports, namespaceImports, references, exports, exportedDerivedExtractors } =
+        bindingOut.fileBindings.for(filePath).get()
     const { derivedBindings } = derivedOut.derived.for(filePath).get()
     const { styleExpressions, extractedExpressions, extractedCallExpressions } = styleExprOut.styleExprs
         .for(filePath)
@@ -194,6 +193,7 @@ function assembleFileInfo(
         references,
         moduleBindings,
         localImports,
+        namespaceImports,
         usedBindings,
         exports,
         derivedExtractorBindings: allDerivedBindings,

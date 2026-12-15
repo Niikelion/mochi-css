@@ -48,6 +48,7 @@ function makeFileView(filePath: string, partial: Partial<FileInfo> = {}): FileIn
         references: new Set(),
         moduleBindings: new RefMap(),
         localImports: new RefMap(),
+        namespaceImports: new RefMap(),
         usedBindings: new Set(),
         exports: new Map(),
         extractedExpressions: new Map(),

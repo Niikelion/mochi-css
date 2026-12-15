@@ -334,6 +334,24 @@ describe("targeting a component from another file", () => {
         )
     })
 
+    it("resolves a component accessed through a namespace import", async () => {
+        await expectHoverTarget(
+            "namespace",
+            `export const Icon = styled("span", { color: "red" })`,
+            `import * as ui from "./icon"`,
+            "ui.Icon",
+        )
+    })
+
+    it("resolves a computed member of a namespace import held in a local", async () => {
+        await expectHoverTarget(
+            "namespace-local",
+            `export const Icon = styled("span", { color: "red" })`,
+            `import * as ui from "./icon"\nconst Target = ui["Icon"]`,
+            "Target",
+        )
+    })
+
     it("resolves a component exported as default through an export list", async () => {
         await expectHoverTarget(
             "list-default",

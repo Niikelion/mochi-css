@@ -28,7 +28,7 @@ export type BindingDeclarator =
     | { type: "class"; declaration: SWC.ClassDeclaration }
     | {
           type: "import"
-          specifier: SWC.ImportSpecifier | SWC.ImportDefaultSpecifier
+          specifier: SWC.ImportSpecifier | SWC.ImportDefaultSpecifier | SWC.ImportNamespaceSpecifier
           declaration: SWC.ImportDeclaration
       }
 

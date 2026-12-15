@@ -77,6 +77,8 @@ type BindingStageResult = {
     moduleBindings: RefMap<BindingInfo>
     /** Import bindings that resolve to a local file (used for cross-file propagation). */
     localImports: RefMap<LocalImport>
+    /** `import * as ns` bindings that resolve to a local file → that file's absolute path. */
+    namespaceImports: RefMap<string>
     /** Identifier nodes referenced in expressions (used to determine what must be bundled). */
     references: Set<SWC.Identifier>
     /** Exported name → ref for every export in this file (excluding source-based reexports). */
@@ -126,6 +128,7 @@ export const BindingStage = defineStage({
 
                 const moduleBindings = new RefMap<BindingInfo>()
                 const localImports = new RefMap<LocalImport>()
+                const namespaceImports = new RefMap<string>()
                 const references = new Set<SWC.Identifier>()
                 const exports = new Map<string, Ref>()
                 const exportedLocals: { exportedName: string; localName: string }[] = []
@@ -148,9 +151,19 @@ export const BindingStage = defineStage({
                             }
 
                             for (const specifier of item.specifiers) {
-                                if (specifier.type === "ImportNamespaceSpecifier") continue
-
                                 const ref = idToRef(specifier.local)
+
+                                if (specifier.type === "ImportNamespaceSpecifier") {
+                                    if (sourcePath) namespaceImports.set(ref, sourcePath)
+                                    moduleBindings.set(ref, {
+                                        identifier: specifier.local,
+                                        ref,
+                                        declarator: { type: "import", specifier, declaration: item },
+                                        moduleItem: item,
+                                    })
+                                    continue
+                                }
+
                                 const sourceName =
                                     specifier.type === "ImportSpecifier"
                                         ? (specifier.imported?.value ?? ref.name)
@@ -356,6 +369,7 @@ export const BindingStage = defineStage({
                 return {
                     moduleBindings,
                     localImports,
+                    namespaceImports,
                     references,
                     exports,
                     exportedDerivedExtractors,
