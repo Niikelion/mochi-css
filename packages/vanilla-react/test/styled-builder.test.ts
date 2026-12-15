@@ -78,6 +78,23 @@ describe("styled builder pipeline", () => {
         expect(css).toMatch(/\.s-[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/)
     })
 
+    it("inserts the _mochiPrebuilt import after directives", async () => {
+        const filePath = path.resolve("src/page.tsx")
+        const source = dedent`
+            "use client"
+
+            import { styled } from "@mochi-css/vanilla-react"
+
+            export const Title = styled("div", { height: 20 })
+        `
+
+        const { modifiedSources } = await runDefineConfig(source, filePath)
+
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+        const sourcemod = modifiedSources.get(filePath)!
+        expect(sourcemod.trimStart()).toMatch(/^"use client";?\s*import \{\s*_mochiPrebuilt\s*\}/)
+    })
+
     it("_mochiPrebuilt call has non-empty variantClassNames", async () => {
         const filePath = path.resolve("src/page.tsx")
         const source = dedent`

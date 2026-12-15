@@ -1,6 +1,7 @@
 import type { Plugin, ViteDevServer } from "vite"
 import {
     fileHash,
+    insertAfterDirectives,
     type MochiManifest,
     offsetSourcemapLines,
     path
@@ -59,8 +60,7 @@ export function mochiCss(opts?: MochiViteOptions): Plugin {
 
     const resolvedEntries = new Set(entries.map(entry => path.resolve(path.fromSystemPath(process.cwd()), entry)))
 
-    /** Re-collects CSS from disk, returning the manifest as it was before. */
-    const refreshManifest = async (): Promise<MochiManifest | undefined> => {
+    const rebuildManifest = async (): Promise<MochiManifest | undefined> => {
         if (!builder) return undefined
 
         const previous = manifest
@@ -78,6 +78,19 @@ export function mochiCss(opts?: MochiViteOptions): Plugin {
         }
 
         return previous
+    }
+
+    // Rebuilds run one at a time. Each save triggers its own refresh, and overlapping ones could
+    // finish out of order: a slow rebuild of an older (e.g. broken) save would then overwrite the
+    // manifest of a newer one and stick until the next save. Queued, every refresh reads the disk
+    // after the previous one is done, so the last save always wins.
+    let refreshQueue: Promise<unknown> = Promise.resolve()
+
+    /** Re-collects CSS from disk, returning the manifest as it was before. */
+    const refreshManifest = (): Promise<MochiManifest | undefined> => {
+        const run = refreshQueue.then(rebuildManifest)
+        refreshQueue = run.catch(() => undefined)
+        return run
     }
 
     /**
@@ -260,7 +273,8 @@ export function mochiCss(opts?: MochiViteOptions): Plugin {
             // The map is only meaningful for a pre-built sourcemod; the live fallback has none.
             const sourcemod_map = sourcemod !== undefined ? manifest?.sourcemaps?.[id] : undefined
 
-            // Global CSS (keyframes, globalCss, and all CSS when splitCss: false) comes first.
+            // Global CSS (keyframes, globalCss, and all CSS when splitCss: false) comes first, right after
+            // any directives ("use client", ...), which must stay at the top of the file.
             const prepend: string[] = []
             if (resolvedEntries.has(id) && manifest?.global) {
                 prepend.push(`import "${GLOBAL_ID}";`)
@@ -280,10 +294,13 @@ export function mochiCss(opts?: MochiViteOptions): Plugin {
                 return sourcemod_map ? { code: transformed, map: sourcemod_map } : { code: transformed }
             }
 
-            // Prepended imports push the source down by `prepend.length` lines; re-align the map.
+            // Prepended imports push the source below the directives down; re-align the map.
             // Appended ones come after the last mapped line and don't move anything.
-            const map = sourcemod_map ? offsetSourcemapLines(sourcemod_map, prepend.length) : undefined
-            const out = [...prepend, transformed, ...append].join("\n")
+            const inserted = insertAfterDirectives(transformed, prepend, id)
+            const map = sourcemod_map
+                ? offsetSourcemapLines(sourcemod_map, inserted.insertedLines, inserted.insertedAtLine)
+                : undefined
+            const out = [inserted.code, ...append].join("\n")
             return map ? { code: out, map } : { code: out }
         },
     }

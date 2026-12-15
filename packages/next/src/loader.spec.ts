@@ -178,6 +178,29 @@ describe("mochiLoader", () => {
         expect(result).toContain("global.css")
     })
 
+    it("injects global CSS after directives and offsets the sourcemap below them", () => {
+        const manifestPath = "/project/.mochi/manifest.json"
+        const resourcePath = "/project/src/App.tsx"
+
+        mockStatSync.mockReturnValue({ mtimeMs: nextMtime() })
+        mockReadFileSync.mockReturnValue(
+            JSON.stringify({
+                files: { [resourcePath]: "/project/.mochi/abc123.css" },
+                global: "/project/.mochi/global.css",
+                sourcemods: { [resourcePath]: `"use client"\nconst x = 2` },
+                sourcemaps: { [resourcePath]: JSON.stringify({ version: 3, sources: [], names: [], mappings: "AAAA;AACA" }) },
+            }),
+        )
+
+        const { ctx, callback } = makeCtx({ resourcePath, manifestPath })
+        mochiLoader.call(ctx, `"use client"\nconst x = 1`)
+
+        expect(callback.mock.calls[0]?.[1]).toBe(
+            `"use client"\nimport "../.mochi/global.css";\nconst x = 2\nimport "../.mochi/abc123.css";`,
+        )
+        expect((callback.mock.calls[0]?.[2] as { mappings: string }).mappings).toBe("AAAA;;AACA")
+    })
+
     it("injects global CSS even when file has no per-file CSS entry (splitCss: false)", () => {
         const manifestPath = "/project/.mochi/manifest.json"
         const resourcePath = "/project/src/App.tsx"

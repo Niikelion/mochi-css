@@ -218,6 +218,21 @@ describe("mochiCss vite plugin transform", () => {
         expect(JSON.parse(result?.map ?? "{}").mappings).toBe(";AAAA")
     })
 
+    it("injects the global CSS import after directives and offsets the sourcemap below them", async () => {
+        const appPath = path.resolve(process.cwd(), "src/App.tsx").replaceAll("\\", "/")
+        const map = JSON.stringify({ version: 3, sources: [appPath], names: [], mappings: "AAAA;AACA" })
+        const hooks = await setupPlugin({
+            files: {},
+            global: ".global { box-sizing: border-box; }",
+            sourcemods: { [appPath]: `"use client"\nconst x = 2` },
+            sourcemaps: { [appPath]: map },
+        }, ["src/App.tsx"])
+
+        const result = await hooks.transform(`"use client"\nconst x = 1`, appPath)
+        expect(result?.code).toBe(`"use client"\nimport "virtual:mochi-css/global.css";\nconst x = 2`)
+        expect(JSON.parse(result?.map ?? "{}").mappings).toBe("AAAA;;AACA")
+    })
+
     it("injects global CSS import into entry file, even when manifest has styles for that file", async () => {
         mockTransform.mockImplementation(async (source: string) => source + "\n//transformed")
 
@@ -341,6 +356,26 @@ describe("mochiCss vite plugin HMR", () => {
 
         expect(invalidateModule).toHaveBeenCalledWith(cssModule)
         expect(result).toContain(cssModule)
+    })
+
+    it("handleHotUpdate keeps the latest save's CSS when an earlier rebuild finishes last", async () => {
+        const hooks = await setupPlugin({ files: { "/src/App.tsx": ".old { color: red; }" } })
+        const mockServer = makeMockServer()
+
+        // The first save is broken and its rebuild is slow; the second save fixes it and is fast.
+        type Manifest = { files: Record<string, string>; global: string | undefined }
+        let finishBroken: (m: Manifest) => void = () => {}
+        mockCollectMochiCss
+            .mockImplementationOnce(() => new Promise<Manifest>((resolve) => { finishBroken = resolve }))
+            .mockResolvedValueOnce({ files: { "/src/App.tsx": ".fixed { color: teal; }" }, global: undefined })
+
+        const broken = hooks.handleHotUpdate({ file: "/src/App.tsx", server: mockServer, modules: [] })
+        const fixed = hooks.handleHotUpdate({ file: "/src/App.tsx", server: mockServer, modules: [] })
+        await new Promise((r) => setTimeout(r, 0))
+        finishBroken({ files: {}, global: undefined })
+        await Promise.all([broken, fixed])
+
+        expect(hooks.load("\0virtual:mochi-css/App.css")).toBe(".fixed { color: teal; }")
     })
 
     it("handleHotUpdate does not invalidate when CSS is unchanged", async () => {

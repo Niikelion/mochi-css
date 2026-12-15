@@ -256,6 +256,23 @@ describe("mochiCss rolldown plugin — virtual mode", () => {
         expect(result?.code).toContain(`import "mochi-css-asset:global"`);
     });
 
+    it("transform injects global CSS import after directives", async () => {
+        mockCollectMochiCss.mockResolvedValue({ global: ".g {}", files: {} });
+        const entryPath = path.resolve("src/index.ts").replaceAll("\\", "/");
+
+        const plugin = mochiCss();
+        const mock = createMockPlugin(plugin);
+        await mock.triggerBuildStart([entryPath]);
+
+        const result = await mock.triggerTransform(
+            `"use client";\nconst x = 1`,
+            entryPath,
+        );
+        expect(result?.code).toBe(
+            `"use client";\nimport "mochi-css-asset:global"\nconst x = 1`,
+        );
+    });
+
     it("transform returns null for source files with no CSS and no sourcemods", async () => {
         const plugin = mochiCss();
         const mock = createMockPlugin(plugin);
