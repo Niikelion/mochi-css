@@ -1,5 +1,12 @@
 # @mochi-css/pdf
 
+## 0.1.10
+
+### Patch Changes
+
+- @mochi-css/vanilla@13.0.1
+- @mochi-css/vanilla-react@7.1.7
+
 ## 0.1.9
 
 ### Patch Changes

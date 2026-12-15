@@ -1,5 +1,13 @@
 # @mochi-css/rolldown
 
+## 0.2.5
+
+### Patch Changes
+
+- Updated dependencies [0dd0fcf]
+  - @mochi-css/builder@8.2.1
+  - @mochi-css/config@8.1.2
+
 ## 0.2.4
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @mochi-css/storybook
 
+## 0.3.4
+
+### Patch Changes
+
+- @mochi-css/vite@6.1.7
+
 ## 0.3.3
 
 ### Patch Changes

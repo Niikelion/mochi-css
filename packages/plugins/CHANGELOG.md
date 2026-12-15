@@ -1,5 +1,16 @@
 # @mochi-css/plugins
 
+## 7.3.2
+
+### Patch Changes
+
+- c6221d5: Targeting another component in a nested selector (``[`&:hover ${Icon}`]``) now works when `styled` comes from `createStitches()` in the same file. Extraction used to run `Icon`'s `styled()` call before `styled` was assigned, so the file failed with `styled is not a function` (or `Cannot access 'styled' before initialization`), its styles were dropped, and files importing `Icon` got `undefined` in place of its selector.
+- db46439: Targeting a component from another file in a nested selector (``[`&:hover ${Icon}`]``) now works when that file exports it with `export { Icon }`, `export { Icon as Glyph }`, `export { Icon as default }` or `export default Icon`. Extraction used to drop those export statements, so the importing file failed with `Icon is not defined` and lost its styles. Default imports also resolved by their local name instead of `default`, so `import Glyph from "./icon"` never found `Icon`.
+- 0dd0fcf: Styles can now read values through a namespace import, such as ``[`&:hover ${ui.Icon}`]`` or `color: tokens.red` after `import * as ui from "./icon"`. Extraction used to ignore namespace imports, so the file failed with `ui is not defined` and lost its styles. `BindingDeclarator` in `@mochi-css/builder` now allows an `ImportNamespaceSpecifier`.
+- Updated dependencies [0dd0fcf]
+    - @mochi-css/builder@8.2.1
+    - @mochi-css/config@8.1.2
+
 ## 7.3.1
 
 ### Patch Changes

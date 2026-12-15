@@ -1,5 +1,11 @@
 # @mochi-css/react
 
+## 4.0.18
+
+### Patch Changes
+
+- @mochi-css/vanilla@13.0.1
+
 ## 4.0.17
 
 ### Patch Changes

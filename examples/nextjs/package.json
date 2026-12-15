@@ -9,18 +9,18 @@
         "lint": "eslint --config eslint.config.mjs"
     },
     "dependencies": {
-        "@mochi-css/vanilla": "^13.0.0",
-        "@mochi-css/vanilla-react": "^7.1.6",
+        "@mochi-css/vanilla": "^13.0.1",
+        "@mochi-css/vanilla-react": "^7.1.7",
         "next": "^16.1.6",
         "react": "^19",
         "react-dom": "^19"
     },
     "devDependencies": {
         "@eslint/eslintrc": "^3",
-        "@mochi-css/builder": "^8.2.0",
-        "@mochi-css/config": "^8.1.1",
-        "@mochi-css/next": "^6.1.5",
-        "@mochi-css/postcss": "^6.0.7",
+        "@mochi-css/builder": "^8.2.1",
+        "@mochi-css/config": "^8.1.2",
+        "@mochi-css/next": "^6.1.6",
+        "@mochi-css/postcss": "^6.0.8",
         "@types/node": "^20",
         "@types/react": "^19",
         "@types/react-dom": "^19",

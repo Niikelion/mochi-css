@@ -1,5 +1,12 @@
 # @mochi-css/config
 
+## 8.1.2
+
+### Patch Changes
+
+- Updated dependencies [0dd0fcf]
+    - @mochi-css/builder@8.2.1
+
 ## 8.1.1
 
 ### Patch Changes

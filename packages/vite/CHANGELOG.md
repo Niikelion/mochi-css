@@ -1,5 +1,13 @@
 # @mochi-css/vite
 
+## 6.1.7
+
+### Patch Changes
+
+- Updated dependencies [0dd0fcf]
+  - @mochi-css/builder@8.2.1
+  - @mochi-css/config@8.1.2
+
 ## 6.1.6
 
 ### Patch Changes
