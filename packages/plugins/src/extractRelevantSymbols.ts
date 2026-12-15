@@ -435,6 +435,31 @@ function generateDerivedStatements(
 }
 
 /**
+ * Collects `export { Icon }` and `export default Icon` statements that export a used binding,
+ * so files importing that binding can still resolve it from the extraction copy.
+ * `export { ... }` statements are trimmed to the used specifiers.
+ */
+function collectUsedExportStatements(info: FileInfo): SWC.ModuleItem[] {
+    const isUsed = (id: SWC.Identifier): boolean => {
+        const binding = info.moduleBindings.get({ name: id.value, id: id.ctxt })
+        return binding !== undefined && info.usedBindings.has(binding)
+    }
+
+    const items: SWC.ModuleItem[] = []
+    for (const item of info.ast.body) {
+        if (item.type === "ExportNamedDeclaration" && !item.source && !item.typeOnly) {
+            const specifiers = item.specifiers.filter(
+                (s) => s.type === "ExportSpecifier" && !s.isTypeOnly && s.orig.type === "Identifier" && isUsed(s.orig),
+            )
+            if (specifiers.length > 0) items.push({ ...item, specifiers })
+        } else if (item.type === "ExportDefaultExpression" && item.expression.type === "Identifier") {
+            if (isUsed(item.expression)) items.push(item)
+        }
+    }
+    return items
+}
+
+/**
  * Extracts relevant symbols from a list of file infos, generating minimal code for each file.
  */
 export function extractRelevantSymbols(
@@ -506,6 +531,7 @@ export function extractRelevantSymbols(
                 usedItems.push(item)
             }
 
+            usedItems.push(...collectUsedExportStatements(info))
             usedItems.sort((a, b) => a.span.start - b.span.start)
 
             // Track which extracted call nodes have been handled via in-place substitution
