@@ -397,13 +397,14 @@ describe("vite smoke", () => {
                     stylesPath,
                     `import { css } from "@mochi-css/vanilla"\nexport const box = css({ backgroundColor: "teal", width: "222px" })\n`,
                 )
-                const recoveredCss = await pollModuleUrl(cssUrl, "222px", 20_000)
+                // Recovery may wait for the broken save's rebuild to finish before the fixed one runs.
+                const recoveredCss = await pollModuleUrl(cssUrl, "222px", 40_000)
                 expect(recoveredCss).toContain("teal")
             } finally {
                 dev.proc.kill()
                 await sleep(500)
             }
         },
-        HMR_TIMEOUT,
+        HMR_TIMEOUT + 30_000,
     )
 })

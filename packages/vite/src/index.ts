@@ -60,8 +60,7 @@ export function mochiCss(opts?: MochiViteOptions): Plugin {
 
     const resolvedEntries = new Set(entries.map(entry => path.resolve(path.fromSystemPath(process.cwd()), entry)))
 
-    /** Re-collects CSS from disk, returning the manifest as it was before. */
-    const refreshManifest = async (): Promise<MochiManifest | undefined> => {
+    const rebuildManifest = async (): Promise<MochiManifest | undefined> => {
         if (!builder) return undefined
 
         const previous = manifest
@@ -79,6 +78,19 @@ export function mochiCss(opts?: MochiViteOptions): Plugin {
         }
 
         return previous
+    }
+
+    // Rebuilds run one at a time. Each save triggers its own refresh, and overlapping ones could
+    // finish out of order: a slow rebuild of an older (e.g. broken) save would then overwrite the
+    // manifest of a newer one and stick until the next save. Queued, every refresh reads the disk
+    // after the previous one is done, so the last save always wins.
+    let refreshQueue: Promise<unknown> = Promise.resolve()
+
+    /** Re-collects CSS from disk, returning the manifest as it was before. */
+    const refreshManifest = (): Promise<MochiManifest | undefined> => {
+        const run = refreshQueue.then(rebuildManifest)
+        refreshQueue = run.catch(() => undefined)
+        return run
     }
 
     /**
