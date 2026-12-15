@@ -64,6 +64,20 @@ describe("offsetSourcemapLines", () => {
         expect(originalPositionFor(shifted, { line: 3, column: 6 })).toMatchObject(locate(code, "target"))
     })
 
+    it("shifts only the lines after `afterLine`, leaving a directive prologue in place", () => {
+        const code = `"use client"\nconst target = 1\n`
+        const gen = new GenMapping({ file: "f.ts" })
+        setSourceContent(gen, "f.ts", code)
+        addMapping(gen, { generated: locate(code, "use"), source: "f.ts", original: locate(code, "use") })
+        addMapping(gen, { generated: locate(code, "target"), source: "f.ts", original: locate(code, "target") })
+        const map = JSON.stringify(toEncodedMap(gen))
+
+        // 2 import lines inserted after line 1: the directive stays, the token moves to line 4.
+        const shifted = new TraceMap(offsetSourcemapLines(map, 2, 1))
+        expect(originalPositionFor(shifted, locate(code, "use"))).toMatchObject(locate(code, "use"))
+        expect(originalPositionFor(shifted, { line: 4, column: 6 })).toMatchObject(locate(code, "target"))
+    })
+
     it("is a no-op for a zero offset", () => {
         const map = JSON.stringify(toEncodedMap(new GenMapping({ file: "f.ts" })))
         expect(offsetSourcemapLines(map, 0)).toBe(map)

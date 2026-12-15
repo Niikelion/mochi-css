@@ -1,6 +1,6 @@
 import fs from "fs"
 import path from "path"
-import { offsetSourcemapLines } from "@mochi-css/builder"
+import { insertAfterDirectives, offsetSourcemapLines } from "@mochi-css/builder"
 import { buildCssOnce } from "./watcher.js"
 
 type DiskManifest = {
@@ -37,7 +37,7 @@ function injectImports(
     ctx: LoaderContext,
     manifest: DiskManifest,
     source: string,
-): { code: string; prependedLines: number } {
+): { code: string; prependedLines: number; prependedAtLine: number } {
     const prepend: string[] = []
     const append: string[] = []
     const sourceDir = path.dirname(ctx.resourcePath)
@@ -48,7 +48,8 @@ function injectImports(
         return rel
     }
 
-    // Import global CSS first (keyframes, globalCss, and all CSS when splitCss: false)
+    // Import global CSS first (keyframes, globalCss, and all CSS when splitCss: false), right after
+    // any directives ("use client", ...), which must stay at the top of the file.
     if (manifest.global) {
         const absoluteGlobalPath = path.resolve(manifest.global)
         prepend.push(`import ${JSON.stringify(toImportPath(absoluteGlobalPath))};`)
@@ -65,8 +66,13 @@ function injectImports(
         ctx.addDependency(absoluteCssPath)
     }
 
-    if (prepend.length === 0 && append.length === 0) return { code: source, prependedLines: 0 }
-    return { code: [...prepend, source, ...append].join("\n"), prependedLines: prepend.length }
+    if (prepend.length === 0 && append.length === 0) return { code: source, prependedLines: 0, prependedAtLine: 0 }
+    const inserted = insertAfterDirectives(source, prepend)
+    return {
+        code: [inserted.code, ...append].join("\n"),
+        prependedLines: inserted.insertedLines,
+        prependedAtLine: inserted.insertedAtLine,
+    }
 }
 
 /**
@@ -107,14 +113,14 @@ export default function mochiLoader(this: LoaderContext, source: string): void {
             // The map is only meaningful when we substituted a pre-built sourcemod.
             const sourcemodMap = sourcemod !== undefined ? manifest.sourcemaps?.[key] : undefined
 
-            const { code, prependedLines } = injectImports(this, manifest, transformed as string)
+            const { code, prependedLines, prependedAtLine } = injectImports(this, manifest, transformed as string)
 
             if (!sourcemodMap) {
                 callback(null, code)
                 return
             }
 
-            const offsetMap = offsetSourcemapLines(sourcemodMap, prependedLines)
+            const offsetMap = offsetSourcemapLines(sourcemodMap, prependedLines, prependedAtLine)
             callback(null, code, JSON.parse(offsetMap) as object)
         } catch (err: unknown) {
             callback(err instanceof Error ? err : new Error(String(err)))

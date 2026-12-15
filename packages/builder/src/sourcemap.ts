@@ -122,17 +122,21 @@ export function buildPreprocessMap(original: string, transformed: string, fileNa
  * describe a single, identically named source, which a name-keyed composer cannot disambiguate.
  */
 /**
- * Shift every generated position in an encoded map down by `lineOffset` lines, without touching
- * the original positions. Integrations prepend generated-only lines (CSS `import` statements) to
- * the emitted source; this re-aligns the map so those leading lines are simply unmapped and
- * everything below maps as before. A no-op when `lineOffset <= 0`.
+ * Shift generated positions in an encoded map down by `lineOffset` lines, without touching the
+ * original positions. Integrations insert generated-only lines (CSS `import` statements) near
+ * the top of the emitted source — after the first `afterLine` lines, which hold the directive
+ * prologue (see {@link insertAfterDirectives}). This re-aligns the map so the inserted lines are
+ * simply unmapped and everything else maps as before. A no-op when `lineOffset <= 0`.
  */
-export function offsetSourcemapLines(map: string, lineOffset: number): string {
+export function offsetSourcemapLines(map: string, lineOffset: number, afterLine = 0): string {
     if (lineOffset <= 0) return map
     const parsed = JSON.parse(map) as { mappings: string }
-    // The `mappings` field is `;`-delimited per generated line, so N leading semicolons insert N
-    // empty (unmapped) lines at the top.
-    parsed.mappings = ";".repeat(lineOffset) + parsed.mappings
+    // The `mappings` field is `;`-delimited per generated line, so inserting N empty segments
+    // inserts N empty (unmapped) lines.
+    const lines = parsed.mappings.split(";")
+    if (afterLine >= lines.length) return map
+    lines.splice(afterLine, 0, ...Array<string>(lineOffset).fill(""))
+    parsed.mappings = lines.join(";")
     return JSON.stringify(parsed)
 }
 

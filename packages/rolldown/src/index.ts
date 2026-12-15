@@ -10,7 +10,7 @@ import {
     FullContext,
     createBuilder,
 } from "@mochi-css/config";
-import { fileHash, path } from "@mochi-css/builder";
+import { fileHash, insertAfterDirectives, path } from "@mochi-css/builder";
 import { diagnosticToString, type OnDiagnostic } from "@mochi-css/core";
 import fs from "node:fs/promises";
 import nodePath from "node:path";
@@ -214,7 +214,8 @@ export function mochiCss(opts?: MochiRolldownOptions): Plugin {
                 manifest.sourcemods?.[filePath] ??
                 (await context.filePreProcess.transform(code, { filePath }));
 
-            // Global CSS comes first.
+            // Global CSS comes first, right after any directives ("use client", ...),
+            // which must stay at the top of the file.
             const prepend: string[] = [];
             if (entries.has(filePath) && manifest.global) {
                 // External mode: inject the final CSS path directly so Rolldown preserves
@@ -245,7 +246,12 @@ export function mochiCss(opts?: MochiRolldownOptions): Plugin {
             )
                 return null;
 
-            return { code: [...prepend, transformed, ...append].join("\n") };
+            return {
+                code: [
+                    insertAfterDirectives(transformed, prepend).code,
+                    ...append,
+                ].join("\n"),
+            };
         },
 
         async writeBundle(outputOptions: NormalizedOutputOptions) {

@@ -1,6 +1,7 @@
 import type { Plugin, ViteDevServer } from "vite"
 import {
     fileHash,
+    insertAfterDirectives,
     type MochiManifest,
     offsetSourcemapLines,
     path
@@ -260,7 +261,8 @@ export function mochiCss(opts?: MochiViteOptions): Plugin {
             // The map is only meaningful for a pre-built sourcemod; the live fallback has none.
             const sourcemod_map = sourcemod !== undefined ? manifest?.sourcemaps?.[id] : undefined
 
-            // Global CSS (keyframes, globalCss, and all CSS when splitCss: false) comes first.
+            // Global CSS (keyframes, globalCss, and all CSS when splitCss: false) comes first, right after
+            // any directives ("use client", ...), which must stay at the top of the file.
             const prepend: string[] = []
             if (resolvedEntries.has(id) && manifest?.global) {
                 prepend.push(`import "${GLOBAL_ID}";`)
@@ -280,10 +282,13 @@ export function mochiCss(opts?: MochiViteOptions): Plugin {
                 return sourcemod_map ? { code: transformed, map: sourcemod_map } : { code: transformed }
             }
 
-            // Prepended imports push the source down by `prepend.length` lines; re-align the map.
+            // Prepended imports push the source below the directives down; re-align the map.
             // Appended ones come after the last mapped line and don't move anything.
-            const map = sourcemod_map ? offsetSourcemapLines(sourcemod_map, prepend.length) : undefined
-            const out = [...prepend, transformed, ...append].join("\n")
+            const inserted = insertAfterDirectives(transformed, prepend)
+            const map = sourcemod_map
+                ? offsetSourcemapLines(sourcemod_map, inserted.insertedLines, inserted.insertedAtLine)
+                : undefined
+            const out = [inserted.code, ...append].join("\n")
             return map ? { code: out, map } : { code: out }
         },
     }

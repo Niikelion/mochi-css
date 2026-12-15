@@ -239,7 +239,11 @@ function ensureNamedImport(ast: SWC.Module, importPath: string, name: string): v
             } as SWC.NamedImportSpecifier)
         }
     } else {
-        ast.body.unshift({
+        // Directives ("use client", ...) must stay the first statements, so insert after them.
+        const directiveCount = ast.body.findIndex(
+            (item) => item.type !== "ExpressionStatement" || item.expression.type !== "StringLiteral",
+        )
+        ast.body.splice(directiveCount === -1 ? ast.body.length : directiveCount, 0, {
             type: "ImportDeclaration",
             span: emptySpan,
             specifiers: [

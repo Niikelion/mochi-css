@@ -218,6 +218,21 @@ describe("mochiCss vite plugin transform", () => {
         expect(JSON.parse(result?.map ?? "{}").mappings).toBe(";AAAA")
     })
 
+    it("injects the global CSS import after directives and offsets the sourcemap below them", async () => {
+        const appPath = path.resolve(process.cwd(), "src/App.tsx").replaceAll("\\", "/")
+        const map = JSON.stringify({ version: 3, sources: [appPath], names: [], mappings: "AAAA;AACA" })
+        const hooks = await setupPlugin({
+            files: {},
+            global: ".global { box-sizing: border-box; }",
+            sourcemods: { [appPath]: `"use client"\nconst x = 2` },
+            sourcemaps: { [appPath]: map },
+        }, ["src/App.tsx"])
+
+        const result = await hooks.transform(`"use client"\nconst x = 1`, appPath)
+        expect(result?.code).toBe(`"use client"\nimport "virtual:mochi-css/global.css";\nconst x = 2`)
+        expect(JSON.parse(result?.map ?? "{}").mappings).toBe("AAAA;;AACA")
+    })
+
     it("injects global CSS import into entry file, even when manifest has styles for that file", async () => {
         mockTransform.mockImplementation(async (source: string) => source + "\n//transformed")
 
