@@ -4,12 +4,18 @@ import { PluginContextCollector } from "@mochi-css/plugins"
 import dedent from "dedent"
 import path from "path"
 import { defineConfig } from "@/config"
-import { noop } from "@mochi-css/core"
+import { noop, type OnDiagnostic } from "@mochi-css/core"
 
 async function runDefineConfig(sourceCode: string, filePath: string) {
+    return runDefineConfigFiles({ [filePath]: sourceCode })
+}
+
+async function runDefineConfigFiles(files: Record<string, string>, onDiagnostic: OnDiagnostic = noop) {
     const config = defineConfig({})
 
-    const module = await parseSource(sourceCode, filePath)
+    const modules = await Promise.all(
+        Object.entries(files).map(([filePath, sourceCode]) => parseSource(sourceCode, filePath)),
+    )
 
     // Build the plugin context from defineConfig's plugins
     const ctx = new PluginContextCollector()
@@ -18,7 +24,7 @@ async function runDefineConfig(sourceCode: string, filePath: string) {
     }
 
     return await new Builder({
-        onDiagnostic: noop,
+        onDiagnostic,
         roots: ["./"],
         bundler: new RolldownBundler(),
         runner: new VmRunner(),
@@ -35,7 +41,7 @@ async function runDefineConfig(sourceCode: string, filePath: string) {
         invalidateFiles: ctx.getInvalidateFiles(),
         resetCrossFileState: ctx.getResetCrossFileState(),
         getFilesToBundle: ctx.getGetFilesToBundle(),
-    }).collectStylesFromModules([module])
+    }).collectStylesFromModules(modules)
 }
 
 describe("styled builder pipeline", () => {
@@ -272,5 +278,68 @@ describe("values used inside other styles", () => {
         `)
         expect(css).toMatch(/\.[\w-]+ \.[\w-]+ \{\s*color: blue;/)
         expect(css).not.toContain("[object Object]")
+    })
+})
+
+describe("targeting a component from another file", () => {
+    const styledImport = `import { styled } from "@mochi-css/vanilla-react"`
+
+    // `icon` must define a red `Icon`; `btn` must target it as `iconRef` on hover.
+    const expectHoverTarget = async (dir: string, icon: string, btnImport: string, iconRef: string) => {
+        const diagnostics: string[] = []
+        const { chunks } = await runDefineConfigFiles(
+            {
+                [path.resolve(`src/${dir}/icon.tsx`)]: `${styledImport}\n${icon}`,
+                [path.resolve(`src/${dir}/btn.tsx`)]: dedent`
+                    ${styledImport}
+                    ${btnImport}
+                    export const Btn = styled("button", { [\`&:hover \${${iconRef}}\`]: { color: "blue" } })
+                `,
+            },
+            (d) => diagnostics.push(`${d.code}: ${d.message}`),
+        )
+        const css = [...chunks.values()].flatMap((v) => [...v]).join("\n")
+        const iconClass = /\.([\w-]+) \{\s*color: red;/.exec(css)?.[1]
+
+        expect(diagnostics).toEqual([])
+        expect(iconClass).toBeTruthy()
+        expect(css).toMatch(new RegExp(`:hover \\.${iconClass} \\{\\s*color: blue;`))
+        expect(css).not.toContain("undefined")
+    }
+
+    it("resolves a component exported through an export list", async () => {
+        await expectHoverTarget(
+            "list",
+            `const Icon = styled("span", { color: "red" })\nexport { Icon }`,
+            `import { Icon } from "./icon"`,
+            "Icon",
+        )
+    })
+
+    it("resolves an aliased export list placed before the declaration", async () => {
+        await expectHoverTarget(
+            "alias",
+            `export { Icon as Glyph }\nconst Icon = styled("span", { color: "red" })`,
+            `import { Glyph } from "./icon"`,
+            "Glyph",
+        )
+    })
+
+    it("resolves a default-exported component imported under another name", async () => {
+        await expectHoverTarget(
+            "default",
+            `const Icon = styled("span", { color: "red" })\nexport default Icon`,
+            `import Glyph from "./icon"`,
+            "Glyph",
+        )
+    })
+
+    it("resolves a component exported as default through an export list", async () => {
+        await expectHoverTarget(
+            "list-default",
+            `const Icon = styled("span", { color: "red" })\nexport { Icon as default }`,
+            `import Icon from "./icon"`,
+            "Icon",
+        )
     })
 })

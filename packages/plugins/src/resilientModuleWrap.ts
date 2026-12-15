@@ -28,10 +28,24 @@ export function wrapModuleItemsForResilience(filePath: string, items: SWC.Module
     const imports: SWC.ImportDeclaration[] = []
     const tryStmts: SWC.Statement[] = []
     const exportedNames: ExportedName[] = []
+    const hoistedNames: string[] = []
+
+    // `export { Icon }` refers to a declaration elsewhere in the file. Those declarations are
+    // hoisted out of the `try` like `export const`, and the specifiers are re-exported after it.
+    const listExports = collectListExports(items)
+    const listExportLocals = new Set(listExports.map((n) => n.local))
 
     for (const item of items) {
         if (item.type === "ImportDeclaration") {
             imports.push(item)
+            continue
+        }
+        if (item.type === "ExportNamedDeclaration" && !item.source) continue
+
+        if (declaresAny(item, listExportLocals)) {
+            const { stmt, exported } = exportedDeclarationToStatement(item as SWC.Declaration)
+            tryStmts.push(stmt)
+            hoistedNames.push(...exported.map((n) => n.local))
             continue
         }
 
@@ -40,11 +54,11 @@ export function wrapModuleItemsForResilience(filePath: string, items: SWC.Module
         exportedNames.push(...exported)
     }
 
-    if (tryStmts.length === 0) return imports
+    if (tryStmts.length === 0) return listExports.length > 0 ? [...imports, makeReexport(listExports)] : imports
 
-    const uniqueExports = dedupe(exportedNames)
-    const preDeclare: SWC.ModuleItem[] =
-        uniqueExports.length > 0 ? [makeLetDeclaration(uniqueExports.map((n) => n.local))] : []
+    const uniqueExports = dedupe([...exportedNames, ...listExports])
+    const declaredNames = [...new Set([...exportedNames.map((n) => n.local), ...hoistedNames])]
+    const preDeclare: SWC.ModuleItem[] = declaredNames.length > 0 ? [makeLetDeclaration(declaredNames)] : []
 
     const tryStatement: SWC.TryStatement = {
         type: "TryStatement",
@@ -56,6 +70,34 @@ export function wrapModuleItemsForResilience(filePath: string, items: SWC.Module
     const trailingExport: SWC.ModuleItem[] = uniqueExports.length > 0 ? [makeReexport(uniqueExports)] : []
 
     return [...imports, ...preDeclare, tryStatement, ...trailingExport]
+}
+
+function collectListExports(items: SWC.ModuleItem[]): ExportedName[] {
+    const names: ExportedName[] = []
+    for (const item of items) {
+        if (item.type !== "ExportNamedDeclaration" || item.source || item.typeOnly) continue
+        for (const spec of item.specifiers) {
+            if (spec.type !== "ExportSpecifier" || spec.isTypeOnly || spec.orig.type !== "Identifier") continue
+            const as = spec.exported?.value
+            names.push(
+                as !== undefined && as !== spec.orig.value
+                    ? { local: spec.orig.value, as }
+                    : { local: spec.orig.value },
+            )
+        }
+    }
+    return names
+}
+
+function declaresAny(item: SWC.ModuleItem, names: Set<string>): boolean {
+    if (names.size === 0) return false
+    if (item.type === "FunctionDeclaration" || item.type === "ClassDeclaration") {
+        return names.has(item.identifier.value)
+    }
+    if (item.type !== "VariableDeclaration") return false
+    const declared: string[] = []
+    for (const declarator of item.declarations) collectPatternNames(declarator.id, declared)
+    return declared.some((n) => names.has(n))
 }
 
 const emptySpan: SWC.Span = { start: 0, end: 0, ctxt: 0 }

@@ -128,6 +128,19 @@ describe("wrapModuleItemsForResilience", () => {
         expect(exports["default"]).toBe(2)
     })
 
+    it("handles export lists that name declarations elsewhere in the file", async () => {
+        const code = await buildResilientModule(
+            "file.ts",
+            `export { icon as glyph, icon as default }\nconst icon = ".icon"\nfunction label() { return "label" }\nexport { label }`,
+        )
+        const diagnostics: unknown[] = []
+        const exports = runModule(code, diagnostics)
+        expect(exports["glyph"]).toBe(".icon")
+        expect(exports["default"]).toBe(".icon")
+        expect((exports["label"] as () => string)()).toBe("label")
+        expect(diagnostics).toEqual([])
+    })
+
     it("degrades export default to undefined when it throws", async () => {
         const code = await buildResilientModule(
             "file.ts",

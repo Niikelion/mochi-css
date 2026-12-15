@@ -128,6 +128,7 @@ export const BindingStage = defineStage({
                 const localImports = new RefMap<LocalImport>()
                 const references = new Set<SWC.Identifier>()
                 const exports = new Map<string, Ref>()
+                const exportedLocals: { exportedName: string; localName: string }[] = []
 
                 // Pass 3: Collect module-level bindings, local imports, and exports
                 for (const item of ast.body) {
@@ -153,7 +154,7 @@ export const BindingStage = defineStage({
                                 const sourceName =
                                     specifier.type === "ImportSpecifier"
                                         ? (specifier.imported?.value ?? ref.name)
-                                        : ref.name
+                                        : "default"
 
                                 if (sourcePath) {
                                     localImports.set(ref, {
@@ -265,12 +266,23 @@ export const BindingStage = defineStage({
                                 if (specifier.type !== "ExportSpecifier") continue
                                 const localName =
                                     specifier.orig.type === "Identifier" ? specifier.orig.value : specifier.orig.value
-                                const exportedName = specifier.exported?.value ?? localName
-                                const binding = moduleBindings.getByName(localName)
-                                if (binding) exports.set(exportedName, binding.ref)
+                                exportedLocals.push({ exportedName: specifier.exported?.value ?? localName, localName })
+                            }
+                            break
+
+                        case "ExportDefaultExpression":
+                            // `export default Icon` — only a named binding can be traced to its declaration.
+                            if (item.expression.type === "Identifier") {
+                                exportedLocals.push({ exportedName: "default", localName: item.expression.value })
                             }
                             break
                     }
+                }
+
+                // `export { Icon }` may come before `const Icon`, so resolve once all bindings are known.
+                for (const { exportedName, localName } of exportedLocals) {
+                    const binding = moduleBindings.getByName(localName)
+                    if (binding) exports.set(exportedName, binding.ref)
                 }
 
                 // Pass 4: Collect references (identifiers used in expressions)
